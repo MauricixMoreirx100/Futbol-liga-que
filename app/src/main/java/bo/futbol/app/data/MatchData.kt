@@ -43,6 +43,7 @@ data class StandingRow(
 object MatchRepository {
     private const val PREFS_NAME = "futbol_bolivia_prefs"
     private const val KEY_FAV_TEAM = "fav_team"
+    private const val KEY_API_FOOTBALL = "api_football_key"
 
     val bolivianClubs = listOf(
         "ABB", "Always Ready", "Aurora", "Blooming", "Bolívar",
@@ -150,6 +151,18 @@ object MatchRepository {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_FAV_TEAM, team)
+            .apply()
+    }
+
+    fun getApiFootballKey(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_API_FOOTBALL, "") ?: ""
+    }
+
+    fun setApiFootballKey(context: Context, key: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_API_FOOTBALL, key.trim())
             .apply()
     }
 

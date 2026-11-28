@@ -1,9 +1,12 @@
 package bo.futbol.app
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,8 +17,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
@@ -30,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,6 +101,7 @@ fun FutbolBoliviaApp() {
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var favoriteTeam by remember { mutableStateOf(MatchRepository.getFavoriteTeam(context)) }
+    var apiKey by remember { mutableStateOf(MatchRepository.getApiFootballKey(context)) }
     var selectedMatch by remember { mutableStateOf<MatchItem?>(null) }
     var showStandings by remember { mutableStateOf(false) }
     var favDropdownExpanded by remember { mutableStateOf(false) }
@@ -102,10 +109,10 @@ fun FutbolBoliviaApp() {
     var crestUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var liveMatches by remember { mutableStateOf(MatchRepository.matches) }
 
-    LaunchedEffect(Unit) {
-        crestUrls = SportsSyncService.fetchOfficialCrests()
+    LaunchedEffect(apiKey) {
+        crestUrls = SportsSyncService.fetchOfficialCrests(apiKey)
         while (true) {
-            liveMatches = SportsSyncService.syncLiveScores(MatchRepository.matches)
+            liveMatches = SportsSyncService.syncLiveScores(MatchRepository.matches, apiKey)
             delay(60_000L)
         }
     }
@@ -138,6 +145,7 @@ fun FutbolBoliviaApp() {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -256,6 +264,96 @@ fun FutbolBoliviaApp() {
                             )
                         }
                     }
+
+                    // Widget de pantalla de inicio (botón directo + vista previa)
+                    NeoCard(backgroundColor = InkBlack) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("📌 WIDGET DE INICIO", fontSize = 11.sp, fontWeight = FontWeight.Black, color = NeoYellow)
+                                Text("3 PARTIDOS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                            val widgetTop3 = MatchRepository.getTodayTopThreeForWidget(context)
+                            widgetTop3.forEach { wm ->
+                                val isFav = MatchRepository.isFavoriteMatch(wm, favoriteTeam)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isFav) NeoSoftYellow else Color.White)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(wm.home, modifier = Modifier.weight(1f), textAlign = TextAlign.End, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = if (isFav) "★ ${wm.time}" else wm.time,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White,
+                                        modifier = Modifier
+                                            .padding(horizontal = 6.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(InkBlack)
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                    Text(wm.away, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    val mgr = AppWidgetManager.getInstance(context)
+                                    val provider = ComponentName(context, MatchesWidgetProvider::class.java)
+                                    if (mgr.isRequestPinAppWidgetSupported) {
+                                        mgr.requestPinAppWidget(provider, null, null)
+                                    } else {
+                                        Toast.makeText(context, "Mantén presionada tu pantalla de inicio → Widgets → Fútbol Bolivia", Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeoGreen, contentColor = InkBlack)
+                            ) {
+                                Text("Agregar widget al inicio", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+
+                    // API opcional para escudos completos y en vivo (API-Football gratis 100/día)
+                    NeoCard(backgroundColor = Color.White) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("🔑 API Escudos y En Vivo", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = InkBlack)
+                            Text(
+                                "Opcional: pega tu clave gratis de api-sports.io (100/día) para cargar los 16 escudos y minutos en vivo.",
+                                fontSize = 11.sp,
+                                color = Color.DarkGray
+                            )
+                            var keyInput by remember(apiKey) { mutableStateOf(apiKey) }
+                            OutlinedTextField(
+                                value = keyInput,
+                                onValueChange = { keyInput = it },
+                                placeholder = { Text("x-apisports-key...", fontSize = 12.sp) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    MatchRepository.setApiFootballKey(context, keyInput)
+                                    apiKey = keyInput.trim()
+                                    Toast.makeText(context, "Clave guardada. Sincronizando...", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeoYellow, contentColor = InkBlack)
+                            ) {
+                                Text("Guardar y sincronizar", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -277,10 +375,11 @@ fun FutbolBoliviaApp() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeoIconButton(onClick = {
                             scope.launch {
-                                liveMatches = SportsSyncService.syncLiveScores(MatchRepository.matches)
+                                liveMatches = SportsSyncService.syncLiveScores(MatchRepository.matches, apiKey)
+                                Toast.makeText(context, "Marcadores actualizados", Toast.LENGTH_SHORT).show()
                             }
                         }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Actualizar en vivo", tint = InkBlack)
+                            Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = InkBlack)
                         }
                         NeoPillButton(
                             text = "🌎 Copas",
@@ -342,14 +441,14 @@ fun FutbolBoliviaApp() {
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 item {
                     Text(
                         text = heroTitle,
-                        fontSize = 27.sp,
-                        lineHeight = 31.sp,
+                        fontSize = 26.sp,
+                        lineHeight = 30.sp,
                         fontWeight = FontWeight.Black,
                         color = InkBlack
                     )
@@ -463,7 +562,7 @@ fun TomorrowSpecialBox(
     onSelect: (MatchItem) -> Unit
 ) {
     NeoCard(backgroundColor = NeoSoftYellow) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -493,12 +592,12 @@ fun TomorrowSpecialBox(
                         .background(Color.White)
                         .border(2.dp, InkBlack, RoundedCornerShape(12.dp))
                         .clickable { onSelect(m) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(m.home, modifier = Modifier.weight(1f), textAlign = TextAlign.End, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(6.dp))
-                    ClubBadge(m.home, size = 26, crestUrl = crestUrls[m.home])
+                    ClubBadge(m.home, size = 24, crestUrl = crestUrls[m.home])
                     Text(
                         text = m.time,
                         fontSize = 11.sp,
@@ -508,9 +607,9 @@ fun TomorrowSpecialBox(
                             .clip(RoundedCornerShape(8.dp))
                             .background(BgCream)
                             .border(2.dp, InkBlack, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     )
-                    ClubBadge(m.away, size = 26, crestUrl = crestUrls[m.away])
+                    ClubBadge(m.away, size = 24, crestUrl = crestUrls[m.away])
                     Spacer(Modifier.width(6.dp))
                     Text(m.away, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -531,59 +630,63 @@ fun MatchFolderCard(
         Box(
             modifier = Modifier
                 .padding(start = 12.dp)
-                .width(104.dp)
-                .height(12.dp)
-                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                .width(96.dp)
+                .height(9.dp)
+                .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                 .background(tabColor)
-                .border(2.dp, InkBlack, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                .border(2.dp, InkBlack, RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
         )
         NeoCard(backgroundColor = Color.White, modifier = Modifier.clickable(onClick = onClick)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(match.tournament.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = match.tournament.uppercase(),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.Gray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                     if (match.isLive && match.liveMinute != null) {
                         Text(
-                            text = "● EN VIVO ${match.liveMinute} • Inicio ${match.time}",
+                            text = "● ${match.liveMinute} · ${match.time}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(NeoRed)
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                            color = NeoRed,
+                            maxLines = 1
                         )
                     } else {
                         Text(match.dateLabel, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = InkBlack)
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(match.home, modifier = Modifier.weight(1f), textAlign = TextAlign.End, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.width(8.dp))
-                    ClubBadge(match.home, size = 32, crestUrl = crestUrls[match.home])
+                    Text(match.home, modifier = Modifier.weight(1f), textAlign = TextAlign.End, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(6.dp))
+                    ClubBadge(match.home, size = 28, crestUrl = crestUrls[match.home])
                     Text(
                         text = match.score ?: match.time,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Black,
                         color = if (match.isLive) Color.White else InkBlack,
                         modifier = Modifier
-                            .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .padding(horizontal = 7.dp)
+                            .clip(RoundedCornerShape(7.dp))
                             .background(if (match.isLive) NeoRed else if (match.score != null) NeoYellow else BgCream)
-                            .border(2.dp, InkBlack, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .border(2.dp, InkBlack, RoundedCornerShape(7.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
-                    ClubBadge(match.away, size = 32, crestUrl = crestUrls[match.away])
-                    Spacer(Modifier.width(8.dp))
-                    Text(match.away, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ClubBadge(match.away, size = 28, crestUrl = crestUrls[match.away])
+                    Spacer(Modifier.width(6.dp))
+                    Text(match.away, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                HorizontalDivider(color = Color(0xFFF1F5F9))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("🏟️ ${match.stadium}", fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Ver →", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = InkBlack)
+                    Text("🏟️ ${match.stadium}", fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("Ver →", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = InkBlack)
                 }
             }
         }
