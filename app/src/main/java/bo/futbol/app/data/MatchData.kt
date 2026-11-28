@@ -8,7 +8,8 @@ enum class Timeframe { TODAY, WEEK, LAST_WEEK }
 data class ClubStyle(
     val primaryHex: Long,
     val textHex: Long,
-    val code: String
+    val code: String,
+    val aliases: List<String> = emptyList()
 )
 
 data class MatchItem(
@@ -26,7 +27,9 @@ data class MatchItem(
     val stadium: String,
     val channel: String,
     val note: String,
-    val isTomorrow: Boolean = false
+    val isTomorrow: Boolean = false,
+    val isLive: Boolean = false,
+    val liveMinute: String? = null
 )
 
 data class StandingRow(
@@ -34,7 +37,7 @@ data class StandingRow(
     val team: String,
     val pj: Int,
     val pts: Int,
-    val zone: String // "lib", "sud", "rel"
+    val zone: String
 )
 
 object MatchRepository {
@@ -49,40 +52,40 @@ object MatchRepository {
     )
 
     val clubStyles = mapOf(
-        "Bolívar" to ClubStyle(0xFF38BDF8, 0xFF0C4A6E, "BOL"),
-        "The Strongest" to ClubStyle(0xFFFACC15, 0xFF111111, "TIG"),
-        "Always Ready" to ClubStyle(0xFFFFFFFF, 0xFFDC2626, "CAR"),
-        "Blooming" to ClubStyle(0xFF0EA5E9, 0xFFFFFFFF, "BLO"),
-        "Oriente Petrolero" to ClubStyle(0xFF16A34A, 0xFFFFFFFF, "ORI"),
-        "Aurora" to ClubStyle(0xFF38BDF8, 0xFFFFFFFF, "AUR"),
-        "Real Potosí" to ClubStyle(0xFF7E22CE, 0xFFFFFFFF, "RPO"),
-        "Nacional Potosí" to ClubStyle(0xFFFFFFFF, 0xFFDC2626, "NPO"),
-        "GV San José" to ClubStyle(0xFF2563EB, 0xFFFFFFFF, "GVS"),
-        "Guabirá" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "GUA"),
-        "Universitario de Vinto" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "UVI"),
-        "Independiente Petrolero" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "IND"),
-        "Real Tomayapo" to ClubStyle(0xFF16A34A, 0xFFFFFFFF, "TOM"),
-        "ABB" to ClubStyle(0xFFFACC15, 0xFF1E3A8A, "ABB"),
-        "Real Oruro" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "ROR"),
-        "San Antonio" to ClubStyle(0xFF0284C7, 0xFFFFFFFF, "SAN"),
-        "Palmeiras" to ClubStyle(0xFF15803D, 0xFFFFFFFF, "PAL"),
-        "Estudiantes de La Plata" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "EDLP"),
-        "Boca Juniors" to ClubStyle(0xFF1D4ED8, 0xFFFACC15, "BOC"),
-        "Atlético Mineiro" to ClubStyle(0xFF111111, 0xFFFFFFFF, "CAM"),
-        "Real Madrid" to ClubStyle(0xFFFFFFFF, 0xFF1E3A8A, "RMA"),
-        "PSV Eindhoven" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "PSV"),
-        "Manchester City" to ClubStyle(0xFF7DD3FC, 0xFF0C4A6E, "MCI"),
-        "Napoli" to ClubStyle(0xFF0284C7, 0xFFFFFFFF, "NAP"),
-        "Arsenal" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "ARS"),
-        "Borussia Dortmund" to ClubStyle(0xFFFACC15, 0xFF111111, "BVB"),
-        "Barcelona" to ClubStyle(0xFF1D4ED8, 0xFFFACC15, "FCB"),
-        "Liverpool" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "LIV"),
-        "Inter" to ClubStyle(0xFF1D4ED8, 0xFFFFFFFF, "INT"),
-        "Porto" to ClubStyle(0xFF1D4ED8, 0xFFFFFFFF, "POR"),
-        "Aston Villa" to ClubStyle(0xFF7F1D1D, 0xFFFFFFFF, "AVL"),
-        "PSG" to ClubStyle(0xFF1E3A8A, 0xFFFFFFFF, "PSG"),
-        "Sabah" to ClubStyle(0xFF0F172A, 0xFFFFFFFF, "SAB"),
-        "Club Brugge" to ClubStyle(0xFF1D4ED8, 0xFFFFFFFF, "BRU")
+        "Bolívar" to ClubStyle(0xFF38BDF8, 0xFF0C4A6E, "BOL", listOf("bolivar", "club bolivar")),
+        "The Strongest" to ClubStyle(0xFFFACC15, 0xFF111111, "TIG", listOf("the strongest")),
+        "Always Ready" to ClubStyle(0xFFFFFFFF, 0xFFDC2626, "CAR", listOf("always ready")),
+        "Blooming" to ClubStyle(0xFF0EA5E9, 0xFFFFFFFF, "BLO", listOf("blooming")),
+        "Oriente Petrolero" to ClubStyle(0xFF16A34A, 0xFFFFFFFF, "ORI", listOf("oriente petrolero")),
+        "Aurora" to ClubStyle(0xFF38BDF8, 0xFFFFFFFF, "AUR", listOf("aurora", "club aurora")),
+        "Real Potosí" to ClubStyle(0xFF7E22CE, 0xFFFFFFFF, "RPO", listOf("real potosi")),
+        "Nacional Potosí" to ClubStyle(0xFFFFFFFF, 0xFFDC2626, "NPO", listOf("nacional potosi")),
+        "GV San José" to ClubStyle(0xFF2563EB, 0xFFFFFFFF, "GVS", listOf("gv san jose", "gualberto villarroel")),
+        "Guabirá" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "GUA", listOf("guabira")),
+        "Universitario de Vinto" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "UVI", listOf("universitario de vinto", "fc universitario")),
+        "Independiente Petrolero" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "IND", listOf("independiente petrolero")),
+        "Real Tomayapo" to ClubStyle(0xFF16A34A, 0xFFFFFFFF, "TOM", listOf("real tomayapo")),
+        "ABB" to ClubStyle(0xFFFACC15, 0xFF1E3A8A, "ABB", listOf("abb")),
+        "Real Oruro" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "ROR", listOf("real oruro")),
+        "San Antonio" to ClubStyle(0xFF0284C7, 0xFFFFFFFF, "SAN", listOf("san antonio", "san antonio bulo bulo")),
+        "Palmeiras" to ClubStyle(0xFF15803D, 0xFFFFFFFF, "PAL", listOf("palmeiras")),
+        "Estudiantes de La Plata" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "EDLP", listOf("estudiantes")),
+        "Boca Juniors" to ClubStyle(0xFF1D4ED8, 0xFFFACC15, "BOC", listOf("boca juniors")),
+        "Atlético Mineiro" to ClubStyle(0xFF111111, 0xFFFFFFFF, "CAM", listOf("atletico mineiro")),
+        "Real Madrid" to ClubStyle(0xFFFFFFFF, 0xFF1E3A8A, "RMA", listOf("real madrid")),
+        "PSV Eindhoven" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "PSV", listOf("psv")),
+        "Manchester City" to ClubStyle(0xFF7DD3FC, 0xFF0C4A6E, "MCI", listOf("manchester city")),
+        "Napoli" to ClubStyle(0xFF0284C7, 0xFFFFFFFF, "NAP", listOf("napoli")),
+        "Arsenal" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "ARS", listOf("arsenal")),
+        "Borussia Dortmund" to ClubStyle(0xFFFACC15, 0xFF111111, "BVB", listOf("borussia dortmund")),
+        "Barcelona" to ClubStyle(0xFF1D4ED8, 0xFFFACC15, "FCB", listOf("barcelona")),
+        "Liverpool" to ClubStyle(0xFFDC2626, 0xFFFFFFFF, "LIV", listOf("liverpool")),
+        "Inter" to ClubStyle(0xFF1D4ED8, 0xFFFFFFFF, "INT", listOf("inter")),
+        "Porto" to ClubStyle(0xFF1D4ED8, 0xFFFFFFFF, "POR", listOf("porto")),
+        "Aston Villa" to ClubStyle(0xFF7F1D1D, 0xFFFFFFFF, "AVL", listOf("aston villa")),
+        "PSG" to ClubStyle(0xFF1E3A8A, 0xFFFFFFFF, "PSG", listOf("psg", "paris saint-germain")),
+        "Sabah" to ClubStyle(0xFF0F172A, 0xFFFFFFFF, "SAB", listOf("sabah")),
+        "Club Brugge" to ClubStyle(0xFF1D4ED8, 0xFFFFFFFF, "BRU", listOf("club brugge"))
     )
 
     val standings = listOf(
@@ -122,15 +125,15 @@ object MatchRepository {
         MatchItem("lw-bol-4", Timeframe.LAST_WEEK, MatchScope.BOLIVIA, 0xFF22C55E, "Copa Oficial • Fecha 26", "Fecha 26", "Dom 22 Nov", "Final", "2 - 1", "Real Potosí", "Bolívar", "Víctor Agustín Ugarte, Potosí", "Entel Gol / Fútbol Canal", "Triunfo lila en Potosí"),
 
         // CONMEBOL
-        MatchItem("con-lib-1", Timeframe.TODAY, MatchScope.CONMEBOL, 0xFFFB7185, "Copa Libertadores • Final", "Final Única 2026", "Hoy • Sáb 28 Nov", "16:00 BOT", null, "Palmeiras", "Estudiantes de La Plata", "Estadio Centenario, Montevideo", "ESPN / Disney+", "17:00 hora local (16:00 hora Bolivia)"),
+        MatchItem("con-lib-1", Timeframe.TODAY, MatchScope.CONMEBOL, 0xFFFB7185, "Copa Libertadores • Final", "Final Única 2026", "Hoy • Sáb 28 Nov", "16:00", null, "Palmeiras", "Estudiantes de La Plata", "Estadio Centenario, Montevideo", "ESPN / Disney+", "17:00 hora local (16:00 hora Bolivia)"),
         MatchItem("con-sud-1", Timeframe.LAST_WEEK, MatchScope.CONMEBOL, 0xFFA78BFA, "Copa Sudamericana • Final", "Final Única 2026", "Sáb 21 Nov", "Final", "0 - 2", "Atlético Mineiro", "Boca Juniors", "Metropolitano, Barranquilla", "ESPN / DSports", "Boca Juniors Campeón 2026"),
 
         // CHAMPIONS LEAGUE
-        MatchItem("ucl-f6-1", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mar 8 Dic", "15:00 BOT", null, "Arsenal", "Real Madrid", "Emirates Stadium, Londres", "ESPN / Disney+", "Partidazo de la Fecha 6"),
-        MatchItem("ucl-f6-2", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mié 9 Dic", "15:00 BOT", null, "Barcelona", "Manchester City", "Camp Nou, Barcelona", "ESPN / Disney+", "Choque estelar en Barcelona"),
-        MatchItem("ucl-f6-3", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mar 8 Dic", "15:00 BOT", null, "Borussia Dortmund", "Inter", "Signal Iduna Park, Dortmund", "ESPN / Disney+", "Fecha 6 Fase de Liga"),
-        MatchItem("ucl-f6-4", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mar 8 Dic", "15:00 BOT", null, "Liverpool", "Porto", "Anfield, Liverpool", "ESPN / Disney+", "Fecha 6 Fase de Liga"),
-        MatchItem("ucl-f6-5", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mié 9 Dic", "15:00 BOT", null, "Aston Villa", "PSG", "Villa Park, Birmingham", "ESPN / Disney+", "Fecha 6 Fase de Liga"),
+        MatchItem("ucl-f6-1", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mar 8 Dic", "15:00", null, "Arsenal", "Real Madrid", "Emirates Stadium, Londres", "ESPN / Disney+", "Partidazo de la Fecha 6"),
+        MatchItem("ucl-f6-2", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mié 9 Dic", "15:00", null, "Barcelona", "Manchester City", "Camp Nou, Barcelona", "ESPN / Disney+", "Choque estelar en Barcelona"),
+        MatchItem("ucl-f6-3", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mar 8 Dic", "15:00", null, "Borussia Dortmund", "Inter", "Signal Iduna Park, Dortmund", "ESPN / Disney+", "Fecha 6 Fase de Liga"),
+        MatchItem("ucl-f6-4", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mar 8 Dic", "15:00", null, "Liverpool", "Porto", "Anfield, Liverpool", "ESPN / Disney+", "Fecha 6 Fase de Liga"),
+        MatchItem("ucl-f6-5", Timeframe.WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 6", "Fase de Liga • Próxima", "Mié 9 Dic", "15:00", null, "Aston Villa", "PSG", "Villa Park, Birmingham", "ESPN / Disney+", "Fecha 6 Fase de Liga"),
         MatchItem("ucl-f5-1", Timeframe.LAST_WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 5", "Fase de Liga", "Mar 24 Nov", "Final", "5 - 1", "Real Madrid", "PSV Eindhoven", "Santiago Bernabéu, Madrid", "ESPN / Disney+", "Goleada merengue"),
         MatchItem("ucl-f5-2", Timeframe.LAST_WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 5", "Fase de Liga", "Mar 24 Nov", "Final", "2 - 2", "Manchester City", "Napoli", "Etihad Stadium, Mánchester", "ESPN / Disney+", "Empate en Inglaterra"),
         MatchItem("ucl-f5-3", Timeframe.LAST_WEEK, MatchScope.CHAMPIONS, 0xFF60A5FA, "Champions League • Fecha 5", "Fase de Liga", "Mar 24 Nov", "Final", "1 - 1", "Arsenal", "Borussia Dortmund", "Emirates Stadium, Londres", "ESPN / Disney+", "Reparto de puntos"),
